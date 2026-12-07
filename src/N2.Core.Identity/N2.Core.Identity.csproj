@@ -23,11 +23,11 @@
     <Product>N2.Core for .NET 10 and .NET 11</Product>
     <ProductName>N2.Core</ProductName>
 
-    <Version>3.0.1</Version>
-    <PackageVersion>3.0.1</PackageVersion>
+    <Version>3.0.2</Version>
+    <PackageVersion>3.0.2</PackageVersion>
     <AssemblyVersion>3.0.0.0</AssemblyVersion>
-    <FileVersion>3.0.1.0</FileVersion>
-    <ProductVersion>3.0.1</ProductVersion>
+    <FileVersion>3.0.2.0</FileVersion>
+    <ProductVersion>3.0.2</ProductVersion>
 
     <RootNamespace>N2.Core.Identity</RootNamespace>
     <UserSecretsId>N2-Core-0c368d89-5cb3-4451-9c68-b79e69920a09</UserSecretsId>
