@@ -64,6 +64,21 @@ public class UsingN2IdentityContextFactory {
     }
 
     [TestMethod]
+    public async Task Create_PostgreSqlProvider_ShouldThrowWithPackagePointer() {
+        // Arrange: PostgreSQL is supported through the separate N2.Core.Identity.PostgreSql package,
+        // not by this factory; the error must point the user there.
+        var mock = new Mock<IConnectionStringService>();
+        mock.Setup(s => s.GetConnectionString(It.IsAny<string>())).Returns("Host=x;Database=y");
+        var factory = new N2IdentityContextFactory(mock.Object, DatabaseProvider.SqlServer, SqlServerConnectionName);
+
+        // Act & Assert
+        var ex = await Assert.ThrowsExactlyAsync<IdentityConfigurationException>(
+            () => factory.Create(DatabaseProvider.PostgreSql, SqlServerConnectionName, CancellationToken.None));
+        StringAssert.Contains(ex.Message, "N2.Core.Identity.PostgreSql");
+        mock.Verify(s => s.GetConnectionString(It.IsAny<string>()), Times.Never);
+    }
+
+    [TestMethod]
     public async Task Create_CancelledToken_ShouldThrowOperationCanceledException() {
         // Arrange
         var mock = new Mock<IConnectionStringService>();

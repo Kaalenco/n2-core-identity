@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <Title>N2-Identity-PostgreSql</Title>
+    <Company>Kaalenco</Company>
+    <Copyright>(c) 2024 - rights reserved</Copyright>
+    <Authors>gjkaal</Authors>
+    <Description>PostgreSQL configuration for the N2.Core.Identity data context</Description>
+    <IncludeSymbols>False</IncludeSymbols>
+
+    <PackageLicenseExpression>AFL-3.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/kaalenco/n2-core-identity</PackageProjectUrl>
+    <PackageId>N2.Core.Identity.PostgreSql</PackageId>
+    <PackageType>Dependency</PackageType>
+    <Product>N2.Core for .NET 10 and .NET 11</Product>
+    <ProductName>N2.Core</ProductName>
+
+    <Version>2.1.0</Version>
+    <PackageVersion>2.1.0</PackageVersion>
+    <AssemblyVersion>2.1.0</AssemblyVersion>
+    <ProductVersion>2.1.0</ProductVersion>
+
+    <RootNamespace>N2.Core.Identity.PostgreSql</RootNamespace>
+
+    <NoWarn>
+      CA2007;
+      CA1819;
+      CA1861;
+      CS1591;
+      CA1812;
+      IDE0003;
+      IDE0011;
+      IDE0022;
+      IDE0031;
+      IDE0290;
+    </NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageReadmeFile>readme.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="readme.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\N2.Core.Identity\N2.Core.Identity.csproj" />
+  </ItemGroup>
+
+</Project>
