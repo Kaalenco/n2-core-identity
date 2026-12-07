@@ -34,7 +34,7 @@ public class PostgreSqlIntegrationTests {
     private static string? ResolveConnectionString() {
         var configuration = new ConfigurationBuilder()
             .AddUserSecrets<PostgreSqlIntegrationTests>()
-            .AddEnvironmentVariables()   // CI injects ConnectionStrings__UserDbPostgreSqlTest
+            .AddEnvironmentVariables()   // local runs and manual CI jobs inject ConnectionStrings__UserDbPostgreSqlTest
             .Build();
         return configuration.GetConnectionString(ConnectionName);
     }
@@ -42,7 +42,7 @@ public class PostgreSqlIntegrationTests {
     /// <summary>Creates the target database when it does not exist yet (Npgsql error 3D000).</summary>
     /// <remarks>
     /// CA2100 suppressed: <c>CREATE DATABASE</c> accepts no parameters, so the database identifier
-    /// must be interpolated. It is validated against <c>^[A-Za-z0-9_]+$</c> and quoted first, and it
+    /// must be interpolated. It is validated against <c>\A[A-Za-z0-9_]+\z</c> and quoted first, and it
     /// comes from the operator's connection string, never from end-user input.
     /// </remarks>
     [SuppressMessage("Security", "CA2100:Review if the query string passed to 'NpgsqlCommand.CommandText' accepts any user input", Justification = "CREATE DATABASE takes no parameters; the identifier is validated and quoted, and comes from operator configuration.")]
@@ -58,7 +58,7 @@ public class PostgreSqlIntegrationTests {
 
         var databaseName = builder.Database ?? throw new InvalidOperationException(
             "The connection string must name a database.");
-        if (!System.Text.RegularExpressions.Regex.IsMatch(databaseName, @"^[A-Za-z0-9_]+$")) {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(databaseName, @"\A[A-Za-z0-9_]+\z")) {
             throw new InvalidOperationException(
                 $"Test database name '{databaseName}' contains characters outside [A-Za-z0-9_]; refusing to interpolate it into CREATE DATABASE.");
         }
@@ -138,5 +138,97 @@ public class PostgreSqlIntegrationTests {
         Assert.IsTrue(count > 0, "SaveChanges should report at least one row affected.");
         Assert.IsNotNull(retrieved, "The user should be retrievable after the insert.");
         Assert.AreEqual(uniqueName, retrieved.UserName);
+    }
+
+    private static async Task<Guid> AddUserAsync(N2IdentityContext context) {
+        var userId = Guid.NewGuid();
+        var uniqueName = $"pgintg_{userId:N}";
+        var user = new ApplicationUser {
+            Id = userId,
+            UserName = uniqueName,
+            NormalizedUserName = uniqueName.ToUpperInvariant(),
+            Email = $"{uniqueName}@test.com",
+            NormalizedEmail = uniqueName.ToUpperInvariant() + "@TEST.COM",
+            SecurityStamp = Guid.NewGuid().ToString()
+        };
+        await context.UserAdd(user, CancellationToken.None);
+        return userId;
+    }
+
+    [TestMethod]
+    public async Task ClaimTables_IdColumns_ShouldBeIdentityColumns() {
+        using var context = await CreateContextAsync();
+        await context.Database.MigrateAsync();
+
+        var connection = context.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open) {
+            await connection.OpenAsync();
+        }
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM information_schema.columns " +
+            "WHERE table_schema = current_schema() AND column_name = 'Id' AND is_identity = 'YES' " +
+            "AND table_name IN ('AspNetRoleClaims', 'AspNetUserClaims')";
+        var identityColumns = Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+        Assert.AreEqual(2, identityColumns);
+    }
+
+    [TestMethod]
+    public async Task UserClaimAdd_NewClaim_ShouldGenerateKey() {
+        using var context = await CreateContextAsync();
+        await context.Database.MigrateAsync();
+        var userId = await AddUserAsync(context);
+
+        var claim = new Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid> { UserId = userId, ClaimType = "n2:test", ClaimValue = "1" };
+        context.UserClaims.Add(claim);
+        await context.SaveChangesAsync();
+
+        Assert.IsTrue(claim.Id > 0, "The database should generate the claim key.");
+    }
+
+    [TestMethod]
+    public async Task RoleClaimAdd_NewClaim_ShouldGenerateKey() {
+        using var context = await CreateContextAsync();
+        await context.Database.MigrateAsync();
+        var roleName = $"pgrole_{Guid.NewGuid():N}";
+        var role = new ApplicationRole { Id = Guid.NewGuid(), Name = roleName, NormalizedName = roleName.ToUpperInvariant() };
+        context.Roles.Add(role);
+        await context.SaveChangesAsync();
+
+        var claim = new Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid> { RoleId = role.Id, ClaimType = "n2:test", ClaimValue = "1" };
+        context.RoleClaims.Add(claim);
+        await context.SaveChangesAsync();
+
+        Assert.IsTrue(claim.Id > 0, "The database should generate the claim key.");
+    }
+
+    [TestMethod]
+    public async Task RefreshTokenAdd_LongSecurityStamp_ShouldPersist() {
+        using var context = await CreateContextAsync();
+        await context.Database.MigrateAsync();
+        var userId = await AddUserAsync(context);
+        var token = new ApplicationRefreshToken {
+            ApplicationUserId = userId,
+            Token = Convert.ToBase64String(Guid.NewGuid().ToByteArray()) + Guid.NewGuid().ToString("N"),
+            SecurityStamp = new string('s', 128),
+            ExpiresAt = DateTime.UtcNow.AddDays(1)
+        };
+
+        context.RefreshTokens.Add(token);
+        var saved = await context.SaveChangesAsync();
+
+        Assert.IsTrue(saved > 0);
+    }
+
+    [TestMethod]
+    public async Task UserFindRecord_NormalizedName_ShouldFindUser() {
+        using var context = await CreateContextAsync();
+        await context.Database.MigrateAsync();
+        var userId = await AddUserAsync(context);
+        var normalized = $"pgintg_{userId:N}".ToUpperInvariant();
+
+        var found = await context.UserFindRecord(normalized, CancellationToken.None);
+
+        Assert.IsNotNull(found);
+        Assert.AreEqual(userId, found.Id);
     }
 }

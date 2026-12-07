@@ -151,6 +151,20 @@ public class UsingPostgreSqlIdentityContextFactory {
         Assert.IsNull(extension.ExecutionStrategyFactory);
     }
 
+    [TestMethod]
+    public void Constructor_NegativeRetryCount_ShouldThrowArgumentOutOfRangeException() {
+        var mock = new Mock<IConnectionStringService>();
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => new PostgreSqlIdentityContextFactory(mock.Object, DatabaseProvider.PostgreSql, ConnectionName, maxRetryCount: -1));
+    }
+
+    [TestMethod]
+    public void Constructor_NonPositiveRetryDelay_ShouldThrowArgumentOutOfRangeException() {
+        var mock = new Mock<IConnectionStringService>();
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => new PostgreSqlIdentityContextFactory(mock.Object, DatabaseProvider.PostgreSql, ConnectionName, maxRetryDelay: TimeSpan.Zero));
+    }
+
     private static NpgsqlOptionsExtension GetNpgsqlOptionsExtension(N2IdentityContext context) =>
         context.Database.GetService<IDbContextOptions>()
             .Extensions

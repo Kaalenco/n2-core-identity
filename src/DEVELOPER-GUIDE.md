@@ -56,7 +56,7 @@ Supply the connection string via user secrets (ID `N2-Core-0c368d89-5cb3-4451-9c
 
 MySQL support and its Docker-based integration tests were removed in 2.0.0; MySQL is planned to
 return as a separate package (N2.Core.Identity.MySql) once a stable EF Core 10 MySQL provider exists.
-Since 2.1.0, PostgreSQL is supported the same way, as a separate package: N2.Core.Identity.PostgreSql
+Since 3.0.3, PostgreSQL is supported the same way, as a separate package: N2.Core.Identity.PostgreSql
 (Npgsql provider). The identity tables and migrations are provider-neutral; only the factory that
 configures the EF Core provider lives in the per-provider package.
 

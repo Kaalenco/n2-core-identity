@@ -55,9 +55,9 @@ jobs:
       run: |
         set -euo pipefail
         shopt -s nullglob
-        packages=(N2.Core.Identity/bin/Release/*.nupkg)
+        packages=(N2.Core.Identity/bin/Release/*.nupkg N2.Core.Identity.PostgreSql/bin/Release/*.nupkg)
         if [ ${#packages[@]} -eq 0 ]; then
-          echo "::error::No *.nupkg found in N2.Core.Identity/bin/Release; nothing to publish."
+          echo "::error::No *.nupkg found in N2.Core.Identity*/bin/Release; nothing to publish."
           exit 1
         fi
         for pkg in "${packages[@]}"; do
