@@ -1,0 +1,124 @@
+using Microsoft.EntityFrameworkCore;
+
+using Microsoft.Extensions.Configuration;
+
+using Moq;
+
+using N2.Core.Entity;
+using N2.Core.Identity.Data;
+
+using Npgsql;
+
+namespace N2.Core.Identity.PostgreSql.UnitTests;
+
+/// <summary>
+/// Integration tests (WO-02): proves the provider-neutral migrations of N2.Core.Identity apply
+/// cleanly on PostgreSQL and that the identity round trip works over the Npgsql provider.
+/// </summary>
+/// <remarks>
+/// Requires <c>ConnectionStrings:UserDbPostgreSqlTest</c> in user secrets
+/// (secrets ID <c>N2-Core-PostgreSql-7a1c2f4e-93b5-4f6a-8c2d-1e9b0a4d5f6c</c>) or the
+/// <c>ConnectionStrings__UserDbPostgreSqlTest</c> environment variable. The connection string
+/// must point at a dedicated test database; the test creates that database when it is missing
+/// and runs the migrations into it. It never drops the database.
+/// </remarks>
+[TestCategory("Integration")]
+[TestCategory("Integration.PostgreSql")]
+[TestClass]
+public class PostgreSqlIntegrationTests {
+    private const string ConnectionName = "UserDbPostgreSqlTest";
+    private const string HistoryTableName = "__EFMigrationsHistory_Identity";
+
+    private static string? ResolveConnectionString() {
+        var configuration = new ConfigurationBuilder()
+            .AddUserSecrets<PostgreSqlIntegrationTests>()
+            .AddEnvironmentVariables()   // CI injects ConnectionStrings__UserDbPostgreSqlTest
+            .Build();
+        return configuration.GetConnectionString(ConnectionName);
+    }
+
+    /// <summary>Creates the target database when it does not exist yet (Npgsql error 3D000).</summary>
+    private static async Task EnsureDatabaseExistsAsync(string connectionString) {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        try {
+            await using var probe = new NpgsqlConnection(builder.ConnectionString);
+            await probe.OpenAsync();
+            return;
+        } catch (PostgresException ex) when (ex.SqlState == "3D000") {
+            // fall through: database missing, create it on the maintenance database
+        }
+
+        var databaseName = builder.Database;
+        builder.Database = "postgres";
+        await using var maintenance = new NpgsqlConnection(builder.ConnectionString);
+        await maintenance.OpenAsync();
+        await using var command = maintenance.CreateCommand();
+        command.CommandText = $"CREATE DATABASE \"{databaseName}\"";
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<N2IdentityContext> CreateContextAsync() {
+        var connectionString = ResolveConnectionString();
+        Assert.IsFalse(string.IsNullOrEmpty(connectionString),
+            $"Set ConnectionStrings:{ConnectionName} (user secrets or ConnectionStrings__{ConnectionName}) to run the PostgreSQL integration tests.");
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        Assert.IsFalse(string.IsNullOrEmpty(builder.Database),
+            "The connection string must name a dedicated test database.");
+
+        await EnsureDatabaseExistsAsync(connectionString);
+
+        var mock = new Mock<IConnectionStringService>();
+        mock.Setup(s => s.GetConnectionString(It.IsAny<string>())).Returns(connectionString);
+        var factory = new PostgreSqlIdentityContextFactory(
+            mock.Object, DatabaseProvider.PostgreSql, ConnectionName, migrationsHistoryTable: HistoryTableName);
+        return (N2IdentityContext)await factory.Create(CancellationToken.None);
+    }
+
+    [TestMethod]
+    public async Task MigrateAsync_NeutralMigrations_ShouldApplyOnPostgreSql() {
+        // Arrange + Act
+        using var context = await CreateContextAsync();
+        await context.Database.MigrateAsync();
+
+        // Assert: the migrations applied and none are pending.
+        var pending = (await context.Database.GetPendingMigrationsAsync()).ToList();
+        Assert.AreEqual(0, pending.Count,
+            $"Unexpected pending migrations: {string.Join(", ", pending)}");
+
+        // Assert: the separate history table was used, not __EFMigrationsHistory.
+        var connection = context.Database.GetDbConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT COUNT(*) FROM information_schema.tables WHERE table_name = '{HistoryTableName}'";
+        if (connection.State != System.Data.ConnectionState.Open) {
+            await connection.OpenAsync();
+        }
+        var historyTables = Convert.ToInt32(await command.ExecuteScalarAsync());
+        Assert.AreEqual(1, historyTables, $"The history table {HistoryTableName} should exist after migrating.");
+    }
+
+    [TestMethod]
+    public async Task ApplicationUserAdd_NewUser_ShouldPersistAndBeRetrievable() {
+        // Arrange
+        using var context = await CreateContextAsync();
+        await context.Database.MigrateAsync();
+        var userId = Guid.NewGuid();
+        var uniqueName = $"pgintg_{userId:N}";
+        var user = new ApplicationUser {
+            Id = userId,
+            UserName = uniqueName,
+            NormalizedUserName = uniqueName.ToUpperInvariant(),
+            Email = $"{uniqueName}@test.com",
+            NormalizedEmail = uniqueName.ToUpperInvariant() + "@TEST.COM",
+            SecurityStamp = Guid.NewGuid().ToString()
+        };
+
+        // Act
+        var count = await context.UserAdd(user, CancellationToken.None);
+        var retrieved = await context.UserFindRecord(userId, CancellationToken.None);
+
+        // Assert
+        Assert.IsTrue(count > 0, "SaveChanges should report at least one row affected.");
+        Assert.IsNotNull(retrieved, "The user should be retrievable after the insert.");
+        Assert.AreEqual(uniqueName, retrieved.UserName);
+    }
+}
