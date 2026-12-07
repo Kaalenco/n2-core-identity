@@ -9,6 +9,8 @@ using N2.Core.Identity.Data;
 
 using Npgsql;
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace N2.Core.Identity.PostgreSql.UnitTests;
 
 /// <summary>
@@ -38,6 +40,12 @@ public class PostgreSqlIntegrationTests {
     }
 
     /// <summary>Creates the target database when it does not exist yet (Npgsql error 3D000).</summary>
+    /// <remarks>
+    /// CA2100 suppressed: <c>CREATE DATABASE</c> accepts no parameters, so the database identifier
+    /// must be interpolated. It is validated against <c>^[A-Za-z0-9_]+$</c> and quoted first, and it
+    /// comes from the operator's connection string, never from end-user input.
+    /// </remarks>
+    [SuppressMessage("Security", "CA2100:Review if the query string passed to 'NpgsqlCommand.CommandText' accepts any user input", Justification = "CREATE DATABASE takes no parameters; the identifier is validated and quoted, and comes from operator configuration.")]
     private static async Task EnsureDatabaseExistsAsync(string connectionString) {
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         try {
@@ -48,12 +56,22 @@ public class PostgreSqlIntegrationTests {
             // fall through: database missing, create it on the maintenance database
         }
 
-        var databaseName = builder.Database;
+        var databaseName = builder.Database ?? throw new InvalidOperationException(
+            "The connection string must name a database.");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(databaseName, @"^[A-Za-z0-9_]+$")) {
+            throw new InvalidOperationException(
+                $"Test database name '{databaseName}' contains characters outside [A-Za-z0-9_]; refusing to interpolate it into CREATE DATABASE.");
+        }
+        var databaseNameInvariant = databaseName;
         builder.Database = "postgres";
         await using var maintenance = new NpgsqlConnection(builder.ConnectionString);
         await maintenance.OpenAsync();
         await using var command = maintenance.CreateCommand();
-        command.CommandText = $"CREATE DATABASE \"{databaseName}\"";
+        // CA2100: CREATE DATABASE accepts no parameters, so the (validated, quoted) identifier must be
+        // interpolated. The name comes from the operator's connection string, never from end-user input.
+#pragma warning disable CA2100
+        command.CommandText = $"CREATE DATABASE \"{databaseNameInvariant}\"";
+#pragma warning restore CA2100
         await command.ExecuteNonQueryAsync();
     }
 
@@ -92,7 +110,7 @@ public class PostgreSqlIntegrationTests {
         if (connection.State != System.Data.ConnectionState.Open) {
             await connection.OpenAsync();
         }
-        var historyTables = Convert.ToInt32(await command.ExecuteScalarAsync());
+        var historyTables = Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
         Assert.AreEqual(1, historyTables, $"The history table {HistoryTableName} should exist after migrating.");
     }
 
