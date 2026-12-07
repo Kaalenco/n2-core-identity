@@ -36,6 +36,9 @@
     <PackageReference Include="Moq" Version="4.21.0" />
   </ItemGroup>
 
+  <!-- EF Core 11 packages target net11.0 only: net10.0 must stay on EF 10.0.x.
+       Do not run a blanket `dotnet outdated -u` on this solution — bump each group
+       per target framework instead. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
