@@ -41,6 +41,18 @@ Upgrade guide: [MIGRATION-3.0.md](MIGRATION-3.0.md).
 - `src/nuget.config` maps `N2.*` to `vault-packages` and everything else to nuget.org.
 - CodeQL scanning is not used: no workflow, and GitHub default setup is off (the autobuild cannot reach the private feed).
 
+## 2.1.0 - unreleased
+
+### Added
+
+- `DatabaseProvider.PostgreSql` (value 2). The factory inside `N2.Core.Identity` still
+  configures SQL Server only and throws `IdentityConfigurationException` for the new value;
+  PostgreSQL support ships in the new **N2.Core.Identity.PostgreSql** package (2.1.0), whose
+  `PostgreSqlIdentityContextFactory` builds the same `N2IdentityContext` on the Npgsql provider
+  with retry-on-failure and an optional separate migrations history table.
+- `N2IdentityContextFactory`'s unsupported-provider error now names the N2.Core.Identity.PostgreSql
+  package for the `PostgreSql` value.
+
 ---
 
 ## 2.0.1 - 2026-11-18

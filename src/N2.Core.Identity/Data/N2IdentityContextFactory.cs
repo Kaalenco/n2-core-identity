@@ -47,7 +47,8 @@ public class N2IdentityContextFactory : IIdentityContextFactory {
         provider == DatabaseProvider.SqlServer
             ? provider
             : throw new IdentityConfigurationException(
-                $"Database provider value '{(int)provider}' is not supported by N2.Core.Identity 2.0.0. " +
-                $"Only '{nameof(DatabaseProvider.SqlServer)}' is supported; MySQL support was removed in 2.0.0 " +
-                "and is planned as a separate package (N2.Core.Identity.MySql).");
+                $"Database provider value '{(int)provider}' is not supported by the N2.Core.Identity factory. " +
+                $"Only '{nameof(DatabaseProvider.SqlServer)}' is configured here; use the N2.Core.Identity.PostgreSql " +
+                $"package and its PostgreSqlIdentityContextFactory for '{nameof(DatabaseProvider.PostgreSql)}'. " +
+                "MySQL support was removed in 2.0.0 and is planned as a separate package (N2.Core.Identity.MySql).");
 }

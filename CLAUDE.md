@@ -9,7 +9,7 @@ N2.Core.Identity is a modular identity and role management library for .NET buil
 **Key Technologies:**
 - Multi-targeted for .NET 10.0 and .NET 11.0 (since 2.0.0)
 - ASP.NET Core Identity with Entity Framework Core
-- SQL Server database provider
+- SQL Server database provider (in-package); PostgreSQL via the N2.Core.Identity.PostgreSql package (since 2.1.0)
 - JWT Bearer authentication
 - MSTest for unit testing
 
@@ -199,7 +199,7 @@ Test users and data are configured via the `TestContext` service collection conf
 
 **Core:**
 - N2.Core.Abstractions (2.0.0) - base abstractions for commands and responses
-- Microsoft.AspNetCore.Identity.EntityFrameworkCore and EF Core 10.0.x (SQL Server only; MySQL was removed in 2.0.0)
+- Microsoft.AspNetCore.Identity.EntityFrameworkCore and EF Core 10.0.x (SQL Server in-package; PostgreSQL via N2.Core.Identity.PostgreSql; MySQL was removed in 2.0.0)
 - Microsoft.EntityFrameworkCore.SqlServer
 
 **Authentication:**
