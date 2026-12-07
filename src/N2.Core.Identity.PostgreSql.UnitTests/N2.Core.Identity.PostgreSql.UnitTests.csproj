@@ -8,7 +8,8 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
 
-    <AssemblyVersion>2.1.0</AssemblyVersion>
+    <AssemblyVersion>3.0.0.0</AssemblyVersion>
+    <UserSecretsId>N2-Core-PostgreSql-7a1c2f4e-93b5-4f6a-8c2d-1e9b0a4d5f6c</UserSecretsId>
     <NoWarn>
       CA1859;
       CA1707;
