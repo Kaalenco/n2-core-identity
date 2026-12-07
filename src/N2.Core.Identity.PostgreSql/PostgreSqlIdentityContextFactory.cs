@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using N2.Core.Entity;
@@ -13,7 +14,7 @@ namespace N2.Core.Identity.PostgreSql;
 /// <see cref="N2IdentityContext"/> and the same migrations run on both providers.
 /// </summary>
 public class PostgreSqlIdentityContextFactory : IIdentityContextFactory {
-    /// <summary>Default number of transient-fault retries, matching <see cref="N2IdentityContextFactory"/> consumers such as n2-kanban.</summary>
+    /// <summary>Default number of transient-fault retries.</summary>
     public const int DefaultMaxRetryCount = 5;
 
     /// <summary>Default maximum delay between transient-fault retries.</summary>
@@ -46,6 +47,10 @@ public class PostgreSqlIdentityContextFactory : IIdentityContextFactory {
         int maxRetryCount = DefaultMaxRetryCount,
         TimeSpan? maxRetryDelay = null) {
         EnsureSupported(defaultProvider);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxRetryCount);
+        if (maxRetryDelay is { } delay && delay <= TimeSpan.Zero) {
+            throw new ArgumentOutOfRangeException(nameof(maxRetryDelay), maxRetryDelay, "The retry delay must be greater than zero.");
+        }
         this.settingService = settingService;
         this.defaultProvider = defaultProvider;
         this.defaultConnectionName = defaultConnectionName;
@@ -72,6 +77,10 @@ public class PostgreSqlIdentityContextFactory : IIdentityContextFactory {
             throw new InvalidOperationException($"Connection string '{connectionName}' not found.");
         }
         DbContextOptionsBuilder<N2IdentityContext> optionsBuilder = new();
+        // The neutral migration snapshot carries SQL Server annotations (identity columns, index
+        // filters) that the Npgsql model does not have, so EF's pending-model-changes check would
+        // always fire on PostgreSQL. The migrations are validated by the integration tests instead.
+        optionsBuilder.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
         optionsBuilder.UseNpgsql(connectionString, npgsqlOptions => {
             if (!string.IsNullOrEmpty(migrationsHistoryTable)) {
                 npgsqlOptions.MigrationsHistoryTable(migrationsHistoryTable);

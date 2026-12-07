@@ -30,7 +30,8 @@ internal sealed class ProviderAgnosticDesignTimeServices : IDesignTimeServices {
 /// <summary>
 /// Generates provider-agnostic migration code by:
 /// <list type="bullet">
-///   <item>Nullifying explicit column types so each provider resolves its own DDL type.</item>
+///   <item>Nullifying explicit column types (create table, add column and alter column) so each
+///         provider resolves its own DDL type.</item>
 ///   <item>Removing SQL Server partial-index <c>filter:</c> expressions, consistent with the
 ///         indexes created by the existing migrations.</item>
 /// </list>
@@ -50,6 +51,10 @@ internal sealed class AgnosticMigrationOperationGenerator : CSharpMigrationOpera
                     break;
                 case AddColumnOperation add:
                     add.ColumnType = null;
+                    break;
+                case AlterColumnOperation alter:
+                    alter.ColumnType = null;
+                    alter.OldColumn.ColumnType = null;
                     break;
                 case CreateIndexOperation index:
                     index.Filter = null;

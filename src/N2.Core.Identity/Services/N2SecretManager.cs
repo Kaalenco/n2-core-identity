@@ -112,7 +112,7 @@ public class N2SecretManager : ISecretManager {
             Name = request.Name,
             NormalizedName = request.Name.Trim().ToUpperInvariant(),
             HashedToken = hashedToken,
-            Expiration = request.Expiration,
+            Expiration = UtcDateTimeUtility.ToUtc(request.Expiration),
             Description = request.Description,
             EncryptionSalt = encryptionSalt,
             Secret = encryptedValue,
@@ -131,7 +131,7 @@ public class N2SecretManager : ISecretManager {
         return new SecretCreateResponse(new SecretCreateResultDto {
             Id = secret.Id,
             PlainToken = plainToken,
-            Expiration = request.Expiration
+            Expiration = UtcDateTimeUtility.ToUtc(request.Expiration)
         });
     }
 

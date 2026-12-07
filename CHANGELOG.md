@@ -5,53 +5,44 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
-## 3.0.1 - 2026-11-24
+## 3.0.3 - 2026-12-07
 
-Version unification release: all N2 packages move to 3.0.1. Major bump from 2.0.1 because the
-package moves to N2.Core.Abstractions 3.0.0 (token format v2) and EF Core 11 on net11.0.
-No public API of N2.Core.Identity changed.
-
-Upgrade guide: [MIGRATION-3.0.md](MIGRATION-3.0.md).
-
-### Version metadata
-
-- `Version`/`PackageVersion` 3.0.1, `AssemblyVersion` 3.0.0.0 (stable across patch releases),
-  `FileVersion` 3.0.1.0, `ProductVersion` 3.0.1.
-
-### Targets
-
-- `net10.0` and `net11.0` (unchanged). `netstandard2.0` is not added: ASP.NET Core Identity,
-  EF Core 10/11 and JwtBearer do not support it.
-
-### Dependencies
-
-- `N2.Core.Abstractions` 2.0.0 -> 3.0.0 (3.0.1 follows once published).
-- Per-TFM conditional groups: `net10.0` uses the 10.0.15 band, `net11.0` uses 11.0.0 for
-  `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*` and
-  `Microsoft.Extensions.Configuration.UserSecrets` (was 10.0.15 for both).
-- `QRCoder` 1.8.1 -> 1.9.0. `Microsoft.IdentityModel.Tokens` and `System.IdentityModel.Tokens.Jwt`
-  stay at 8.23.0, `Otp.NET` at 1.4.1.
-- Unit tests: `Microsoft.EntityFrameworkCore.InMemory` and `.Design` per TFM (10.0.15 / 11.0.0).
-
-### Publishing
-
-- Source of truth is GitHub (`Kaalenco/n2-core-identity`). The GitHub Actions workflow
-  `.github/workflows/dotnet.yml` builds, runs the unit tests and publishes to the `vault-packages`
-  feed on pushes to `trunk` (`--skip-duplicate`). nuget.org is handled by n2-publishing from the feed.
-- `src/nuget.config` maps `N2.*` to `vault-packages` and everything else to nuget.org.
-- CodeQL scanning is not used: no workflow, and GitHub default setup is off (the autobuild cannot reach the private feed).
-
-## 2.1.0 - unreleased
+Makes the neutral migrations work on PostgreSQL and publishes the PostgreSQL package. Both
+packages move to 3.0.3.
 
 ### Added
 
 - `DatabaseProvider.PostgreSql` (value 2). The factory inside `N2.Core.Identity` still
   configures SQL Server only and throws `IdentityConfigurationException` for the new value;
-  PostgreSQL support ships in the new **N2.Core.Identity.PostgreSql** package (2.1.0), whose
+  PostgreSQL support ships in the new **N2.Core.Identity.PostgreSql** package, whose
   `PostgreSqlIdentityContextFactory` builds the same `N2IdentityContext` on the Npgsql provider
   with retry-on-failure and an optional separate migrations history table.
+- `UtcDateTimeUtility`: normalizes timestamps to UTC.
+- Migration `20261207120000_PostgreSqlClaimsIdentity`: makes `AspNetRoleClaims.Id` and
+  `AspNetUserClaims.Id` identity columns on PostgreSQL. A no-op on SQL Server.
+- Tests: migration neutrality guard (no explicit column types or index filters) and PostgreSQL
+  integration tests for claim keys, refresh tokens and normalized lookups.
+
+### Changed
+
 - `N2IdentityContextFactory`'s unsupported-provider error now names the N2.Core.Identity.PostgreSql
   package for the `PostgreSql` value.
+- `ApplicationSecret.Expiration` from `CreateSecretDto` is normalized to UTC (unspecified kinds are
+  taken as UTC, local values converted). Npgsql rejects non-UTC values; SQL Server stored them as given.
+- `AgnosticMigrationOperationGenerator` also clears the column types of alter-column operations.
+- `PostgreSqlIdentityContextFactory` validates `maxRetryCount` and `maxRetryDelay` and ignores EF Core's
+  pending-model-changes warning (see the package readme).
+- CI publishes the `N2.Core.Identity.PostgreSql` package as well.
+
+### Fixed
+
+- Migration `LongerSecurityStamp` no longer hard-codes `nvarchar(...)` column types, which failed on
+  PostgreSQL. The SQL generated for SQL Server is unchanged.
+- The net10.0 group referenced `Microsoft.EntityFrameworkCore.Tools` and
+  `Microsoft.Extensions.Configuration.UserSecrets` 11.0.0; both are back on 10.0.15, so net10.0
+  consumers no longer get 11.0.0 Configuration packages transitively. 3.0.2 carried that dependency
+  graph; use 3.0.3.
+- `Microsoft.IdentityModel.Tokens` and `System.IdentityModel.Tokens.Jwt` are 8.25.0 (3.0.2).
 
 ## 3.0.1 - 2026-11-24
 
@@ -88,7 +79,6 @@ Upgrade guide: [MIGRATION-3.0.md](MIGRATION-3.0.md).
   feed on pushes to `trunk` (`--skip-duplicate`). nuget.org is handled by n2-publishing from the feed.
 - `src/nuget.config` maps `N2.*` to `vault-packages` and everything else to nuget.org.
 - CodeQL scanning is not used: no workflow, and GitHub default setup is off (the autobuild cannot reach the private feed).
-
 
 ---
 

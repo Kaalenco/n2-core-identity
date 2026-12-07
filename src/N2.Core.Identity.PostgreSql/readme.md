@@ -22,3 +22,13 @@ IIdentityContextFactory factory = new PostgreSqlIdentityContextFactory(
   database with another context that owns `__EFMigrationsHistory`.
 - `DatabaseProvider.PostgreSql` is only accepted by this package: the factory inside
   N2.Core.Identity itself still configures SQL Server only.
+- Date columns: Npgsql stores `DateTime` as `timestamp with time zone` and rejects values whose kind is
+  not UTC. The library normalizes caller-supplied secret expirations to UTC; pass UTC values elsewhere.
+- Case sensitivity: PostgreSQL compares strings case-sensitively. All lookups use the normalized
+  (upper-case) columns, so identity lookups behave as on SQL Server; raw lookups on other text
+  columns (for example tokens) are stricter than on SQL Server.
+- Retry-on-failure is on by default. For the authentication context consider `maxRetryCount: 0`: a
+  retried transient fault lengthens the existing-user login path relative to the unknown-user path.
+- The factory suppresses EF Core's pending-model-changes check, because the neutral migration snapshot
+  carries SQL Server annotations that the Npgsql model does not have. The migrations are verified by the
+  PostgreSQL integration tests.
