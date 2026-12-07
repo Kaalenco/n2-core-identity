@@ -9,6 +9,8 @@ using N2.Core.Identity.Data;
 
 using Npgsql;
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace N2.Core.Identity.PostgreSql.UnitTests;
 
 /// <summary>
