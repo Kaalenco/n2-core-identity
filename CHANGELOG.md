@@ -5,6 +5,27 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## 3.1.0 - 2026-12-12
+
+Security update of the dependencies. Both packages move to 3.1.0. No API change.
+
+### Changed
+
+- net10.0: ASP.NET Core and EF Core packages 10.0.15 -> 10.0.16. Fixes the denial-of-service advisories
+  GHSA-47j5-f64q-w7xc (NU1902) and GHSA-fq9x-gv3c-8fxr (NU1903) in
+  `Microsoft.AspNetCore.Identity.EntityFrameworkCore` and `Microsoft.Extensions.Identity.Core`.
+- net11.0: the same packages 11.0.0 -> 11.0.1 (same advisories).
+- `Microsoft.Bcl.Cryptography` is pinned to the patched version (10.0.16 / 11.0.1) because
+  `Microsoft.IdentityModel.Tokens` still resolves 10.0.2 (GHSA-jhxf-6qff-p2jg, NU1903).
+- Unit test projects: EF Core InMemory and Design follow the same versions.
+- `Npgsql.EntityFrameworkCore.PostgreSQL` is unchanged (10.0.4 / 11.0.0, no newer release).
+
+Consumers that restore 3.0.3 resolve the vulnerable 11.0.0 packages on net11.0; update to 3.1.0 or pin
+the patched versions yourself.
+
+---
+
+
 ## 3.0.3 - 2026-12-07
 
 Makes the neutral migrations work on PostgreSQL and publishes the PostgreSQL package. Both
